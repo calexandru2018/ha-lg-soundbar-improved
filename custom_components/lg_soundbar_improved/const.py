@@ -1,8 +1,8 @@
-"""Constants for the LG Soundbar Plus integration."""
+"""Constants for the LG Soundbar Improved integration."""
 
 from __future__ import annotations
 
-DOMAIN = "lg_soundbar_plus"
+DOMAIN = "lg_soundbar_improved"
 
 MANUFACTURER = "LG"
 DEFAULT_NAME = "LG Soundbar"

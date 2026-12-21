@@ -16,7 +16,7 @@ import sys
 _PROTOCOL_FILE = (
     pathlib.Path(__file__).resolve().parent.parent
     / "custom_components"
-    / "lg_soundbar_plus"
+    / "lg_soundbar_improved"
     / "protocol.py"
 )
 _spec = importlib.util.spec_from_file_location("protocol", _PROTOCOL_FILE)

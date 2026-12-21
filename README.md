@@ -12,9 +12,11 @@
 
 This is a fork of
 [`diogolccsilva/ha-lg-soundbar`](https://github.com/diogolccsilva/ha-lg-soundbar)
-("LG Soundbar Plus"). It keeps the same integration (domain
-`lg_soundbar_plus`) and adds:
+("LG Soundbar Plus"). It is a **separate integration** with its own domain,
+`lg_soundbar_improved`, so it can be installed next to upstream, and adds:
 
+- **Its own domain** (`lg_soundbar_improved`), so it can sit next to upstream
+  in HACS and Home Assistant.
 - **Reliable reconnects.** Upstream can get stuck on a dead connection (the bar
   drops off the network without closing the socket, e.g. after a deep standby):
   every command then fails with `BrokenPipeError` and the entities keep showing
@@ -89,16 +91,31 @@ level controls is discovered from each bar, so it adapts to your channel layout.
    listed as "LG Soundbar Plus".)
 4. **Restart** Home Assistant.
 
-### Switching from upstream
+### Next to upstream, or switching from it
 
-Both use the same folder and domain (`custom_components/lg_soundbar_plus/`),
-so this fork replaces upstream in place: your config entry and entities are
-kept. Install only one of them — if you installed upstream through HACS,
-remove that repository from HACS first, then install this one and restart.
+This fork has its own domain and folder (`custom_components/lg_soundbar_improved/`),
+so it installs **alongside** upstream (`lg_soundbar_plus`) without conflict.
+
+> [!IMPORTANT]
+> Don't set up **the same soundbar** in both integrations. Each one keeps its
+> own connection to the bar and they would fight over its state. Use one
+> integration per bar.
+
+To move a soundbar from upstream to this fork:
+
+1. Install this fork (above) and restart.
+2. **Settings → Devices & Services → + Add Integration → LG Soundbar
+   Improved**, and enter the bar's IP. Its entities are created with new IDs.
+3. Delete the soundbar's **LG Soundbar Plus** entry (Devices & Services → LG
+   Soundbar Plus → ⋮ → Delete). Its old entity IDs are now free.
+4. Optionally give the new entities the old IDs (entity → ⚙️ → Entity ID), so
+   automations, scripts and dashboards that used them keep working. Set the
+   device's area again if you used one.
+5. If nothing else uses upstream, remove it from HACS.
 
 ### Manual
 
-Copy `custom_components/lg_soundbar_plus/` into your Home Assistant
+Copy `custom_components/lg_soundbar_improved/` into your Home Assistant
 `config/custom_components/` directory and restart.
 
 ## Configuration

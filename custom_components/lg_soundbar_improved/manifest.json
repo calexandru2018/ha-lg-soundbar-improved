@@ -1,5 +1,5 @@
 {
-  "domain": "lg_soundbar_plus",
+  "domain": "lg_soundbar_improved",
   "name": "LG Soundbar Improved",
   "codeowners": ["@calexandru2018"],
   "config_flow": true,
@@ -8,5 +8,5 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/calexandru2018/ha-lg-soundbar-improved/issues",
   "requirements": ["pycryptodome>=3.20.0"],
-  "version": "1.0.1"
+  "version": "1.0.2"
 }

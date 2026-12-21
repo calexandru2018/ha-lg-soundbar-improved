@@ -1,4 +1,4 @@
-"""Config and options flow for LG Soundbar Plus."""
+"""Config and options flow for LG Soundbar Improved."""
 
 from __future__ import annotations
 

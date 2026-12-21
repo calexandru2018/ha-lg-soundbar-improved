@@ -19,8 +19,8 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.lg_soundbar_plus.const import CONF_HOST, DOMAIN
-from custom_components.lg_soundbar_plus.protocol import (
+from custom_components.lg_soundbar_improved.const import CONF_HOST, DOMAIN
+from custom_components.lg_soundbar_improved.protocol import (
     MSG_EQ,
     MSG_FUNC,
     MSG_PRODUCT,
@@ -105,10 +105,12 @@ def fake_client():
     FakeClient.start_connected = True
     with (
         patch(
-            "custom_components.lg_soundbar_plus.coordinator.LGSoundbarClient",
+            "custom_components.lg_soundbar_improved.coordinator.LGSoundbarClient",
             FakeClient,
         ),
-        patch("custom_components.lg_soundbar_plus.coordinator.RESPONSE_GRACE", 0.01),
+        patch(
+            "custom_components.lg_soundbar_improved.coordinator.RESPONSE_GRACE", 0.01
+        ),
     ):
         yield FakeClient
 
