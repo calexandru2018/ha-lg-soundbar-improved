@@ -136,18 +136,30 @@ Copy `custom_components/lg_soundbar_plus/` into your Home Assistant
 
 ## Development
 
+Needs **Python 3.14** (Home Assistant's own requirement).
+
 ```bash
-python -m venv .venv
-.venv/Scripts/activate      # Windows
+python3.14 -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements_test.txt
-ruff check .
+ruff check . && ruff format --check .
 pytest
 ```
 
-The protocol layer (`custom_components/lg_soundbar_plus/protocol.py`) only
-depends on `pycryptodome` and is unit-tested in `tests/`, including the
-connection lifecycle (drop, silent connection, failed send) against a local
-fake soundbar (`tests/test_connection.py`).
+The tests in `tests/`:
+
+- `test_protocol.py`: the wire protocol (encryption, framing).
+- `test_connection.py`: the connection lifecycle (bar drops the connection,
+  silent half-open connection, failed send, shutdown) against a local fake
+  soundbar over a real socket.
+- `test_init.py`: the integration running inside Home Assistant (via
+  [pytest-homeassistant-custom-component](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component))
+  with a fake client: setup and retry, entities going unavailable and
+  recovering, error messages, and the Surround switch.
+
+GitHub Actions runs lint, format check and the full test suite on every push
+and pull request (`.github/workflows/tests.yml`), plus hassfest and the HACS
+validation (`.github/workflows/validate.yml`).
 
 ## Credits
 

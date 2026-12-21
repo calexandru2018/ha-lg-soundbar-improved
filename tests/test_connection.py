@@ -47,7 +47,13 @@ class FakeBar:
 
     def close(self) -> None:
         self.drop_all()
+        # shutdown() wakes the thread blocked in accept(); close() alone doesn't.
+        try:
+            self.server.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
         self.server.close()
+        self._thread.join(2)
 
 
 class _BrokenPipeSocket:
@@ -70,6 +76,12 @@ def wait_for(condition, timeout: float = 5.0) -> bool:
             return True
         time.sleep(0.02)
     return False
+
+
+@pytest.fixture(autouse=True)
+def _allow_sockets(socket_enabled):
+    """These tests talk to a real local socket; the HA test plugin blocks them."""
+    yield
 
 
 @pytest.fixture

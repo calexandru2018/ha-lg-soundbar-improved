@@ -1,0 +1,258 @@
+"""Integration tests: setup, availability and commands, with a fake soundbar client.
+
+``LGSoundbarClient`` is replaced by ``FakeClient``, which answers ``get`` requests
+from an in-memory state and lets a test drop or restore the connection, so the
+coordinator and entities are exercised end to end without a network.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+from unittest.mock import patch
+
+import pytest
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import CONF_NAME, STATE_OFF, STATE_ON, STATE_UNAVAILABLE
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.lg_soundbar_plus.const import CONF_HOST, DOMAIN
+from custom_components.lg_soundbar_plus.protocol import (
+    MSG_EQ,
+    MSG_FUNC,
+    MSG_PRODUCT,
+    MSG_SETTING,
+    MSG_SPK,
+)
+
+UNIQUE_ID = "test-soundbar-uuid"
+
+BAR_STATE: dict[str, dict[str, Any]] = {
+    MSG_SPK: {"b_powerstatus": True, "i_vol": 6, "i_vol_max": 100, "b_mute": False},
+    MSG_SETTING: {"b_night_time": False, "b_rear": False, "i_rear_level": 6},
+    MSG_EQ: {"i_curr_eq": 19, "ai_eq_list": [19, 26]},
+    MSG_FUNC: {"i_curr_func": 6, "ai_func_list": [6, 7]},
+    MSG_PRODUCT: {"s_model_name": "S80TR", "s_dev_mac": "44:27:45:00:00:01"},
+}
+
+
+class FakeClient:
+    """Stands in for LGSoundbarClient; driven by the test."""
+
+    instances: list[FakeClient] = []
+    # Class-level switches, read when a client is created.
+    start_connected = True
+
+    def __init__(
+        self,
+        host: str,
+        port: int = 9741,
+        on_message=None,
+        on_availability=None,
+        read_timeout: float = 120.0,
+    ) -> None:
+        self.host = host
+        self.read_timeout = read_timeout
+        self._on_message = on_message
+        self._on_availability = on_availability
+        self.available = FakeClient.start_connected
+        self.state = {msg: dict(data) for msg, data in BAR_STATE.items()}
+        self.answer_polls = True
+        self.fail_sends = False
+        self.sent: list[tuple[str, dict]] = []
+        self.closed = False
+        FakeClient.instances.append(self)
+
+    # -- client API used by the coordinator --
+    def request_all(self) -> None:
+        if not self.available:
+            raise ConnectionError("soundbar not connected")
+        if self.answer_polls:
+            for message, data in self.state.items():
+                self._on_message({"msg": message, "data": dict(data)})
+
+    def set(self, message: str, data: dict) -> None:
+        if not self.available or self.fail_sends:
+            raise ConnectionError("send to soundbar failed: [Errno 32] Broken pipe")
+        self.sent.append((message, data))
+        self.state[message].update(data)
+
+    def close(self) -> None:
+        self.closed = True
+
+    # -- test controls --
+    def drop(self) -> None:
+        self.available = False
+        self._on_availability(False)
+
+    def reconnect(self) -> None:
+        self.available = True
+        self._on_availability(True)
+
+
+@pytest.fixture(autouse=True)
+def auto_enable_custom_integrations(enable_custom_integrations):
+    """Let Home Assistant load the integration from custom_components/."""
+    yield
+
+
+@pytest.fixture(autouse=True)
+def fake_client():
+    FakeClient.instances = []
+    FakeClient.start_connected = True
+    with (
+        patch(
+            "custom_components.lg_soundbar_plus.coordinator.LGSoundbarClient",
+            FakeClient,
+        ),
+        patch("custom_components.lg_soundbar_plus.coordinator.RESPONSE_GRACE", 0.01),
+    ):
+        yield FakeClient
+
+
+async def _setup(hass: HomeAssistant) -> MockConfigEntry:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=UNIQUE_ID,
+        data={CONF_HOST: "192.0.2.10", CONF_NAME: "LG Soundbar"},
+    )
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+async def _wait_for_state(hass: HomeAssistant, entity_id: str, expected: str) -> None:
+    """Wait for a state that arrives via the client's thread-safe callbacks.
+
+    Replies are delivered from an executor thread with call_soon_threadsafe, so
+    they can land after a single async_block_till_done() returns.
+    """
+    for _ in range(20):
+        await hass.async_block_till_done()
+        if hass.states.get(entity_id).state == expected:
+            return
+        await asyncio.sleep(0.01)
+    assert hass.states.get(entity_id).state == expected
+
+
+def _entity_id(hass: HomeAssistant, domain: str, suffix: str) -> str | None:
+    return er.async_get(hass).async_get_entity_id(
+        domain, DOMAIN, f"{UNIQUE_ID}_{suffix}"
+    )
+
+
+async def test_setup_creates_entities(hass: HomeAssistant) -> None:
+    entry = await _setup(hass)
+    assert entry.state is ConfigEntryState.LOADED
+
+    player = _entity_id(hass, "media_player", "media_player")
+    assert hass.states.get(player).state == STATE_ON
+    # Only fields the bar reports get an entity.
+    assert _entity_id(hass, "switch", "b_night_time") is not None
+    assert _entity_id(hass, "switch", "b_neuralx") is None
+
+
+async def test_unreachable_bar_retries_setup(hass: HomeAssistant, fake_client) -> None:
+    fake_client.start_connected = False
+    entry = await _setup(hass)
+
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    # The background client is shut down, not leaked.
+    assert fake_client.instances[0].closed
+
+
+async def test_lost_connection_goes_unavailable_and_recovers(
+    hass: HomeAssistant, fake_client
+) -> None:
+    await _setup(hass)
+    player = _entity_id(hass, "media_player", "media_player")
+    client = fake_client.instances[0]
+
+    client.drop()
+    await _wait_for_state(hass, player, STATE_UNAVAILABLE)
+
+    # While it was away the bar was switched off; reconnecting fetches that.
+    client.state[MSG_SPK]["b_powerstatus"] = False
+    client.reconnect()
+    await _wait_for_state(hass, player, STATE_OFF)
+
+
+async def test_unanswered_poll_does_not_report_stale_state(
+    hass: HomeAssistant, fake_client
+) -> None:
+    entry = await _setup(hass)
+    player = _entity_id(hass, "media_player", "media_player")
+    client = fake_client.instances[0]
+    assert hass.states.get(player).state == STATE_ON
+
+    client.answer_polls = False
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(player).state == STATE_UNAVAILABLE
+
+
+async def test_command_while_disconnected_raises_clear_error(
+    hass: HomeAssistant, fake_client
+) -> None:
+    await _setup(hass)
+    player = _entity_id(hass, "media_player", "media_player")
+    fake_client.instances[0].available = False
+
+    with pytest.raises(HomeAssistantError, match="not connected"):
+        await hass.services.async_call(
+            "media_player", "turn_on", {"entity_id": player}, blocking=True
+        )
+
+
+async def test_failed_send_raises_clear_error(hass: HomeAssistant, fake_client) -> None:
+    await _setup(hass)
+    player = _entity_id(hass, "media_player", "media_player")
+    fake_client.instances[0].fail_sends = True
+
+    with pytest.raises(HomeAssistantError, match="Could not send"):
+        await hass.services.async_call(
+            "media_player", "turn_off", {"entity_id": player}, blocking=True
+        )
+
+
+async def test_read_timeout_follows_scan_interval(
+    hass: HomeAssistant, fake_client
+) -> None:
+    await _setup(hass)
+    # Default scan interval 30 s -> 3 polls, but never below 90 s.
+    assert fake_client.instances[0].read_timeout == 90
+
+
+async def test_surround_switch_reads_and_writes_b_rear(
+    hass: HomeAssistant, fake_client
+) -> None:
+    await _setup(hass)
+    surround = _entity_id(hass, "switch", "b_rear")
+    assert surround is not None
+    assert hass.states.get(surround).state == STATE_OFF
+
+    await hass.services.async_call(
+        "switch", "turn_on", {"entity_id": surround}, blocking=True
+    )
+    assert fake_client.instances[0].sent[-1] == (MSG_SETTING, {"b_rear": True})
+    assert hass.states.get(surround).state == STATE_ON
+
+    await hass.services.async_call(
+        "switch", "turn_off", {"entity_id": surround}, blocking=True
+    )
+    assert fake_client.instances[0].sent[-1] == (MSG_SETTING, {"b_rear": False})
+
+
+async def test_no_surround_switch_when_bar_lacks_b_rear(
+    hass: HomeAssistant, fake_client
+) -> None:
+    del BAR_STATE[MSG_SETTING]["b_rear"]
+    try:
+        await _setup(hass)
+        assert _entity_id(hass, "switch", "b_rear") is None
+    finally:
+        BAR_STATE[MSG_SETTING]["b_rear"] = False
