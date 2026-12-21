@@ -320,3 +320,24 @@ async def test_sound_modes_the_app_never_offers_are_hidden(
         ]
     finally:
         BAR_STATE[MSG_EQ] = {"i_curr_eq": 19, "ai_eq_list": [19, 26]}
+
+
+async def test_unlisted_current_input_is_shown_not_unknown(
+    hass: HomeAssistant, fake_client
+) -> None:
+    # An S80TR on the TV's HDMI eARC reports input 20 but lists only 15 (and others).
+    BAR_STATE[MSG_FUNC] = {"i_curr_func": 20, "ai_func_list": [15, 1, 0]}
+    try:
+        await _setup(hass)
+        source = _entity_id(hass, "select", "input")
+        player = _entity_id(hass, "media_player", "media_player")
+        assert hass.states.get(source).state == "HDMI eARC"
+        assert hass.states.get(source).attributes["options"] == [
+            "Optical/HDMI ARC",
+            "Bluetooth",
+            "Wi-Fi",
+            "HDMI eARC",
+        ]
+        assert hass.states.get(player).attributes["source"] == "HDMI eARC"
+    finally:
+        BAR_STATE[MSG_FUNC] = {"i_curr_func": 6, "ai_func_list": [6, 7]}
