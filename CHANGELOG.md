@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Entities go unavailable while the bar is unreachable** instead of showing
   stale state: a lost connection marks the coordinator failed right away, and a
   poll the bar doesn't answer no longer returns the cached values.
+- Commands sent while disconnected raise a clear `HomeAssistantError` instead
+  of a traceback.
 
 ## [0.1.8] - 2026-06-27
 

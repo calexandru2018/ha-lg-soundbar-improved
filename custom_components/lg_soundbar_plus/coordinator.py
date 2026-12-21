@@ -8,6 +8,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
@@ -137,9 +138,16 @@ class LGSoundbarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         The bar echoes the real value back via a push shortly after, so any
         device-side clamping/scaling self-corrects.
         """
-        if self._client is None:
-            raise UpdateFailed("Soundbar not connected")
-        await self.hass.async_add_executor_job(self._client.set, message, {key: value})
+        if self._client is None or not self._client.available:
+            raise HomeAssistantError(f"Soundbar {self.host} is not connected")
+        try:
+            await self.hass.async_add_executor_job(
+                self._client.set, message, {key: value}
+            )
+        except ConnectionError as err:
+            raise HomeAssistantError(
+                f"Could not send to soundbar {self.host}: {err}"
+            ) from err
         self._cache[key] = value
         self.async_set_updated_data(dict(self._cache))
 
