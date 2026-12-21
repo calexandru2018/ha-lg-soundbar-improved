@@ -73,6 +73,11 @@ level controls is discovered from each bar, so it adapts to your channel layout.
 > Not all LG soundbars expose the same channels; the integration only creates
 > controls for the fields your specific model reports.
 
+**Tested on:** an **LG S80TR** with its wireless subwoofer and rear speakers,
+on Home Assistant 2026.12 (HA OS). That is the only bar this fork has been
+tested on; other models should work if they speak the same protocol, but
+aren't verified. Upstream's newer sound-mode IDs were confirmed on an S95TR.
+
 ## Requirements
 
 - Home Assistant **2024.6** or newer.
