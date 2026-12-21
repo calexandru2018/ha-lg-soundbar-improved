@@ -1,12 +1,12 @@
 {
   "domain": "lg_soundbar_plus",
   "name": "LG Soundbar Plus",
-  "codeowners": ["@diogolccsilva"],
+  "codeowners": ["@calexandru2018"],
   "config_flow": true,
-  "documentation": "https://github.com/diogolccsilva/ha-lg-soundbar",
+  "documentation": "https://github.com/calexandru2018/ha-lg-soundbar-improved",
   "integration_type": "device",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/diogolccsilva/ha-lg-soundbar/issues",
+  "issue_tracker": "https://github.com/calexandru2018/ha-lg-soundbar-improved/issues",
   "requirements": ["pycryptodome>=3.20.0"],
   "version": "0.1.8"
 }
