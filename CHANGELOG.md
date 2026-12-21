@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-21
+
+### Added
+- **Sound mode** and **Input** select entities, with the same lists as the
+  media player. They have no entity category, so Home Assistant shows them
+  under **Controls** on the device page, next to the media player.
+
+### Changed
+- Sound modes the LG app never offers ("User" and IDs without a known name,
+  e.g. 23–25 on an S80TR) are no longer listed, in the selects or in the
+  media player's sound-mode list. A bar that is in one of them still shows it
+  as the current mode.
+- The input and sound-mode name tables moved to `names.py`, shared by the
+  media player and the selects.
+
+### Tests
+- The selects are controls (no entity category), read the bar's state, and
+  send `i_curr_eq` / `i_curr_func`; hidden modes are left out and the current
+  one is kept.
+
 ## [1.0.2] - 2026-12-21
 
 ### Changed
