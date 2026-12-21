@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Dead connections are now detected and reopened.** If the bar dropped off
+  the network without closing the socket (half-open TCP, e.g. after a deep
+  standby), the listener blocked in `recv` forever: every command failed with
+  `BrokenPipeError` and the entities kept showing the last known state (often
+  "off") until Home Assistant was restarted. The client now uses TCP keepalive,
+  a read timeout derived from the scan interval, and drops the socket when a
+  send fails, so it reconnects on its own.
+
 ## [0.1.8] - 2026-06-27
 
 ### Added

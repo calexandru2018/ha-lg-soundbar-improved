@@ -10,7 +10,10 @@ original which matter for a long-running Home Assistant integration:
 * reads each frame fully (the original used a single ``recv`` and silently
   dropped multi-segment frames such as ``SETTING_VIEW_INFO`` — exactly the one
   carrying the speaker levels we care about),
-* reconnects with exponential backoff instead of a tight loop, and
+* reconnects with exponential backoff instead of a tight loop,
+* detects dead (half-open) connections — e.g. the bar dropping off the network
+  in deep standby without closing the socket — via TCP keepalive, a read
+  timeout and send failures, and reconnects instead of hanging forever, and
 * exposes a generic ``set`` so *any* documented key can be written (the
   original lacks setters for side/rear-side/rear-top/dialog levels and the EQ
   tone controls, and its night-mode setter writes the wrong key).
@@ -39,6 +42,14 @@ _IV = b"'%^Ur7gy$~t+f)%@"
 _HEADER = 0x10
 _CONNECT_TIMEOUT = 10.0
 _MAX_BACKOFF = 30.0
+# The coordinator polls every scan interval and the bar answers each poll, so a
+# connection silent for much longer than that is dead. The coordinator passes a
+# timeout derived from its scan interval; this is the default for other users.
+DEFAULT_READ_TIMEOUT = 120.0
+# TCP keepalive: first probe after 30 s idle, then every 10 s, give up after 3.
+_KEEPALIVE_IDLE = 30
+_KEEPALIVE_INTERVAL = 10
+_KEEPALIVE_COUNT = 3
 
 # Message identifiers used by the protocol.
 MSG_SPK = "SPK_LIST_VIEW_INFO"
@@ -86,9 +97,11 @@ class LGSoundbarClient:
         port: int = DEFAULT_PORT,
         on_message: Callable[[dict], None] | None = None,
         on_availability: Callable[[bool], None] | None = None,
+        read_timeout: float = DEFAULT_READ_TIMEOUT,
     ) -> None:
         self.host = host
         self.port = port
+        self._read_timeout = read_timeout
         self._on_message = on_message
         self._on_availability = on_availability
         self._sock: socket.socket | None = None
@@ -110,6 +123,7 @@ class LGSoundbarClient:
                 backoff = 1.0
                 self._listen()
             except Exception as err:  # noqa: BLE001 - any failure -> reconnect
+                self._drop_socket()
                 self._set_available(False)
                 if self._closed:
                     break
@@ -119,7 +133,10 @@ class LGSoundbarClient:
 
     def _open(self) -> None:
         sock = socket.create_connection((self.host, self.port), _CONNECT_TIMEOUT)
-        sock.settimeout(None)
+        _enable_keepalive(sock)
+        # A finite timeout: a silent connection raises instead of blocking the
+        # listener forever, which then drops it and reconnects.
+        sock.settimeout(self._read_timeout)
         with self._send_lock:
             self._sock = sock
         self._set_available(True)
@@ -165,7 +182,14 @@ class LGSoundbarClient:
             sock = self._sock
         if sock is None:
             raise ConnectionError("soundbar not connected")
-        sock.sendall(packet)
+        try:
+            sock.sendall(packet)
+        except OSError as err:
+            # Broken pipe / reset / timeout: the connection is dead. Drop it so
+            # the listener wakes up and reconnects, and report it to callers.
+            self._drop_socket(sock)
+            self._set_available(False)
+            raise ConnectionError(f"send to soundbar failed: {err}") from err
 
     def get(self, message: str) -> None:
         self.send({"cmd": "get", "msg": message})
@@ -174,26 +198,32 @@ class LGSoundbarClient:
         self.send({"cmd": "set", "msg": message, "data": data})
 
     def request_all(self) -> None:
+        """Ask for every message; raises ``ConnectionError`` if not connected."""
         for message in ALL_GET_MESSAGES:
-            try:
-                self.get(message)
-            except ConnectionError:
-                break
+            self.get(message)
 
     def close(self) -> None:
         self._closed = True
+        self._drop_socket()
+
+    def _drop_socket(self, only: socket.socket | None = None) -> None:
+        """Shut down and forget the current socket (or ``only``, if still current).
+
+        Shutting it down also wakes a listener blocked in ``recv``.
+        """
         with self._send_lock:
             sock = self._sock
+            if sock is None or (only is not None and sock is not only):
+                return
             self._sock = None
-        if sock is not None:
-            try:
-                sock.shutdown(socket.SHUT_RDWR)
-            except OSError:
-                pass
-            try:
-                sock.close()
-            except OSError:
-                pass
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        try:
+            sock.close()
+        except OSError:
+            pass
 
     def _set_available(self, available: bool) -> None:
         if available == self._available:
@@ -201,6 +231,23 @@ class LGSoundbarClient:
         self._available = available
         if self._on_availability is not None:
             self._on_availability(available)
+
+
+def _enable_keepalive(sock: socket.socket) -> None:
+    """Turn on TCP keepalive so a vanished peer is noticed within ~1 minute."""
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+    # The fine-tuning options are Linux/macOS-specific; skip where missing.
+    for name, value in (
+        ("TCP_KEEPIDLE", _KEEPALIVE_IDLE),
+        ("TCP_KEEPINTVL", _KEEPALIVE_INTERVAL),
+        ("TCP_KEEPCNT", _KEEPALIVE_COUNT),
+    ):
+        option = getattr(socket, name, None)
+        if option is not None:
+            try:
+                sock.setsockopt(socket.IPPROTO_TCP, option, value)
+            except OSError:
+                pass
 
 
 def probe(host: str, port: int = DEFAULT_PORT, timeout: float = 5.0) -> dict:

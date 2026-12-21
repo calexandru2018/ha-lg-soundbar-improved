@@ -48,6 +48,7 @@ class LGSoundbarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.host = host
         self.device_name = name
         self.unique_id = unique_id
+        self._scan_interval = scan
         self._client: LGSoundbarClient | None = None
         self._cache: dict[str, Any] = {}
 
@@ -57,6 +58,9 @@ class LGSoundbarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.host,
                 on_message=self._on_message_threadsafe,
                 on_availability=self._on_availability_threadsafe,
+                # Every poll gets an answer, so silence for a few polls means the
+                # connection is dead (see protocol.py).
+                read_timeout=max(3 * self._scan_interval, 90),
             )
             # Give the background socket a moment to come up so the first poll
             # returns data instead of waiting a whole interval.
@@ -99,7 +103,17 @@ class LGSoundbarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         # On (re)connect, ask for a fresh snapshot.
         if self._client is not None:
-            self.hass.async_add_executor_job(self._client.request_all)
+            self.hass.async_add_executor_job(self._request_all_quietly)
+
+    def _request_all_quietly(self) -> None:
+        """Fire-and-forget refresh; a failure here is already handled by the client."""
+        client = self._client
+        if client is None:
+            return
+        try:
+            client.request_all()
+        except ConnectionError as err:
+            _LOGGER.debug("%s: refresh after reconnect failed (%s)", self.host, err)
 
     # -- control -------------------------------------------------------------
 
