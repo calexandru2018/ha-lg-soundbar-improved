@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-21
+
+### Fixed
+- The **Input** select showed *unknown* while the TV played over **HDMI eARC**:
+  an S80TR reports input 20 for it but doesn't list it among its inputs. ID 20
+  is now named **HDMI eARC**, and the current input is always shown, even when
+  the bar doesn't list it (also in the media player's source list).
+
+### Tests
+- An unlisted current input is shown by name instead of *unknown*.
+
 ## [1.0.3] - 2026-12-21
 
 ### Added

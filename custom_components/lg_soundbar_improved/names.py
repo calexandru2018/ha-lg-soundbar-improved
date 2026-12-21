@@ -30,6 +30,9 @@ FUNCTIONS = [
     "FM",
     "USB",
     "USB 2",
+    # 20: confirmed on an S80TR. The bar reports it while playing the TV over HDMI
+    # eARC, but doesn't list it in ai_func_list (it lists 15, Optical/HDMI ARC).
+    "HDMI eARC",
 ]
 
 # Sound-mode (equaliser) IDs. The legacy positional IDs (0-18) come from
@@ -87,11 +90,17 @@ def _shown_mode(idx: int) -> bool:
 
 
 def source_options(data: dict[str, Any]) -> list[tuple[int, str]]:
-    """(index, name) for each input the bar offers."""
-    return [
-        (idx, name_for(FUNCTIONS, idx, "Source"))
-        for idx in data.get("ai_func_list", [])
-    ]
+    """(index, name) for each input the bar offers, plus the current one.
+
+    The bar can be on an input it doesn't list (an S80TR reports 20, HDMI eARC,
+    without listing it), so the current input is appended when missing; otherwise
+    a select would show "unknown".
+    """
+    listed = list(data.get("ai_func_list", []))
+    current = data.get("i_curr_func")
+    if current is not None and current not in listed:
+        listed.append(current)
+    return [(idx, name_for(FUNCTIONS, idx, "Source")) for idx in listed]
 
 
 def current_source(data: dict[str, Any]) -> str | None:
