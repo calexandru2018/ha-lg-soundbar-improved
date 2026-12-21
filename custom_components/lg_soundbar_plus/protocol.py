@@ -107,6 +107,8 @@ class LGSoundbarClient:
         self._sock: socket.socket | None = None
         self._send_lock = threading.Lock()
         self._closed = False
+        # Set by close(): interrupts the reconnect back-off so the thread exits.
+        self._stop = threading.Event()
         self._available = False
         self._thread = threading.Thread(
             target=self._run, name=f"lgsoundbar-{host}", daemon=True
@@ -128,11 +130,15 @@ class LGSoundbarClient:
                 if self._closed:
                     break
                 _LOGGER.debug("%s: connection lost (%s); retrying", self.host, err)
-                time.sleep(min(backoff, _MAX_BACKOFF))
+                self._stop.wait(min(backoff, _MAX_BACKOFF))
                 backoff *= 2
 
     def _open(self) -> None:
         sock = socket.create_connection((self.host, self.port), _CONNECT_TIMEOUT)
+        if self._closed:
+            # close() ran while we were connecting: don't keep this socket.
+            sock.close()
+            raise ConnectionError("client closed")
         _enable_keepalive(sock)
         # A finite timeout: a silent connection raises instead of blocking the
         # listener forever, which then drops it and reconnects.
@@ -203,8 +209,13 @@ class LGSoundbarClient:
             self.get(message)
 
     def close(self) -> None:
+        """Stop the connection thread and close the socket."""
         self._closed = True
+        self._stop.set()
         self._drop_socket()
+        if threading.current_thread() is not self._thread:
+            # Bounded: at worst the thread is finishing a connect attempt.
+            self._thread.join(_CONNECT_TIMEOUT + 1)
 
     def _drop_socket(self, only: socket.socket | None = None) -> None:
         """Shut down and forget the current socket (or ``only``, if still current).

@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of a traceback.
 - If the bar can't be reached when Home Assistant starts, setup is retried
   (`ConfigEntryNotReady`) instead of coming up with missing entities.
+- The connection thread now stops when the integration is unloaded or Home
+  Assistant shuts down, instead of lingering in its reconnect back-off.
 
 ## [0.1.8] - 2026-06-27
 
