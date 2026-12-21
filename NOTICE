@@ -1,5 +1,5 @@
 This product includes a re-implementation of the LG soundbar wire protocol
-(custom_components/lg_soundbar_plus/protocol.py) derived from the
+(custom_components/lg_soundbar_improved/protocol.py) derived from the
 google/python-temescal project:
 
     https://github.com/google/python-temescal

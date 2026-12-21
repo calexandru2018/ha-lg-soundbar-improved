@@ -1,4 +1,4 @@
-"""The LG Soundbar Plus integration (local control over TCP 9741)."""
+"""The LG Soundbar Improved integration (local control over TCP 9741)."""
 
 from __future__ import annotations
 
