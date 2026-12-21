@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Surround** switch (`b_rear`, written via `SETTING_VIEW_INFO`) — the app's
+  "Surround Sound Setting": sound is output through all connected speakers.
+  Created only when the bar reports `b_rear`. Reported and verified on a DS90TR
+  (issue #1).
+
 ### Fixed
 - **Dead connections are now detected and reopened.** If the bar dropped off
   the network without closing the socket (half-open TCP, e.g. after a deep

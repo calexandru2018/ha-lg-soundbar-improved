@@ -24,7 +24,8 @@ A single Home Assistant **device** per soundbar, with:
 - **EQ tone** — bass, middle, treble.
 - **AV sync** — audio delay (0–300 ms) to fix lip-sync.
 - **Sound-processing switches** — Neural:X, Dynamic Range Control, Night mode,
-  Auto volume, Auto power, Voice feedback.
+  Auto volume, Auto power, Voice feedback, Surround (all connected speakers;
+  only on bars that report it).
 - **Display brightness** — front-panel mode (Auto brightness / Auto off /
   Always on).
 - **Real-time updates** — the soundbar *pushes* changes (from the app, remote,
