@@ -7,13 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.0.0] - 2026-12-21
+## [1.0.2] - 2026-12-21
 
-### Changed (breaking)
+### Changed
 - **New domain: `lg_soundbar_improved`** (folder
   `custom_components/lg_soundbar_improved/`), so the fork can be installed
-  next to upstream's `lg_soundbar_plus`. Existing setups of this fork (1.x,
-  which used `lg_soundbar_plus`) are not carried over: add the soundbar again
+  next to upstream's `lg_soundbar_plus`. Setups made with 1.0.0/1.0.1 (which
+  used `lg_soundbar_plus`) are not carried over: add the soundbar again
   under **LG Soundbar Improved**, delete the old entry, and rename the new
   entities to the old IDs if automations use them. See the README, "Next to
   upstream, or switching from it". Don't set up the same bar in both
