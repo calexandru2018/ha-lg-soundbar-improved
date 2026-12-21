@@ -51,6 +51,9 @@ used with an **LG S80TR**.
 A single Home Assistant **device** per soundbar, with:
 
 - **Media player** — power on/off, volume, mute, input/source, and sound mode.
+- **Sound mode and Input selects** — the same lists as the media player, as
+  their own entities under **Controls** on the device page (easy to use in
+  dashboards and automations).
 - **Per-channel level controls** — one `number` per channel your bar reports
   (woofer, center, side, top, rear, rear side, rear top, dialog). Ranges come
   from the soundbar itself.
@@ -141,8 +144,10 @@ Copy `custom_components/lg_soundbar_improved/` into your Home Assistant
   disabled it won't be reachable when off; then use HDMI-CEC or
   [Wake-on-LAN](https://www.home-assistant.io/integrations/wake_on_lan/).)
 - **Sound modes**: the bar advertises its available modes and the integration
-  maps known IDs to names (e.g. AI Sound Pro, Clear Voice Pro, Sports, Game);
-  unknown IDs show a stable generic label (e.g. `Mode 24`) and still select. A
+  maps known IDs to names (e.g. AI Sound Pro, Clear Voice Pro, Sports, Game).
+  Modes the LG app never offers are left out of the lists: "User" and IDs
+  without a known name (an S80TR advertises 23–25). If the bar is in one of
+  them anyway, it's shown as `Mode <id>` so the current mode stays visible. A
   bar only switches to modes valid for the current source/content — selecting an
   unsupported one makes the bar fall back to its default (e.g. AI Sound Pro).
   That's the soundbar's own behaviour, not a limitation of the integration.

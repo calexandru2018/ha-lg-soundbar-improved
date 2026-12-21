@@ -53,6 +53,8 @@
       "surround": { "name": "Surround" }
     },
     "select": {
+      "sound_mode": { "name": "Sound mode" },
+      "input": { "name": "Input" },
       "display_brightness": {
         "name": "Display brightness",
         "state": {

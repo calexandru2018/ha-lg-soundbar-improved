@@ -258,3 +258,65 @@ async def test_no_surround_switch_when_bar_lacks_b_rear(
         assert _entity_id(hass, "switch", "b_rear") is None
     finally:
         BAR_STATE[MSG_SETTING]["b_rear"] = False
+
+
+async def test_sound_mode_and_input_selects_are_controls(
+    hass: HomeAssistant, fake_client
+) -> None:
+    await _setup(hass)
+    registry = er.async_get(hass)
+    sound_mode = _entity_id(hass, "select", "sound_mode")
+    source = _entity_id(hass, "select", "input")
+    assert sound_mode is not None and source is not None
+    # Everyday controls: no entity category, so HA lists them under Controls.
+    assert registry.async_get(sound_mode).entity_category is None
+    assert registry.async_get(source).entity_category is None
+
+    state = hass.states.get(sound_mode)
+    assert state.state == "AI Sound Pro"
+    assert state.attributes["options"] == ["AI Sound Pro", "Clear Voice Pro"]
+    assert hass.states.get(source).state == "HDMI"
+    assert hass.states.get(source).attributes["options"] == ["HDMI", "ARC"]
+
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": sound_mode, "option": "Clear Voice Pro"},
+        blocking=True,
+    )
+    assert fake_client.instances[0].sent[-1] == (MSG_EQ, {"i_curr_eq": 26})
+    assert hass.states.get(sound_mode).state == "Clear Voice Pro"
+
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": source, "option": "ARC"}, blocking=True
+    )
+    assert fake_client.instances[0].sent[-1] == (MSG_FUNC, {"i_curr_func": 7})
+    assert hass.states.get(source).state == "ARC"
+
+
+async def test_sound_modes_the_app_never_offers_are_hidden(
+    hass: HomeAssistant, fake_client
+) -> None:
+    # An S80TR advertises "User" (5) and unnamed IDs 23-25 next to its real modes.
+    BAR_STATE[MSG_EQ] = {"i_curr_eq": 19, "ai_eq_list": [19, 5, 23, 24, 26, 15]}
+    try:
+        await _setup(hass)
+        shown = ["AI Sound Pro", "Clear Voice Pro", "Dolby Atmos"]
+        sound_mode = _entity_id(hass, "select", "sound_mode")
+        player = _entity_id(hass, "media_player", "media_player")
+        assert hass.states.get(sound_mode).attributes["options"] == shown
+        assert hass.states.get(player).attributes["sound_mode_list"] == shown
+
+        # If the bar is in a hidden mode anyway, it's still shown as current.
+        client = fake_client.instances[0]
+        client.state[MSG_EQ]["i_curr_eq"] = 23
+        client.request_all()
+        await _wait_for_state(hass, sound_mode, "Mode 23")
+        assert hass.states.get(sound_mode).attributes["options"] == [
+            "AI Sound Pro",
+            "Mode 23",
+            "Clear Voice Pro",
+            "Dolby Atmos",
+        ]
+    finally:
+        BAR_STATE[MSG_EQ] = {"i_curr_eq": 19, "ai_eq_list": [19, 26]}

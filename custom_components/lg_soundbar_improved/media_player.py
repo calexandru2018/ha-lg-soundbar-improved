@@ -15,74 +15,16 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import LGSoundbarConfigEntry
 from .coordinator import LGSoundbarCoordinator
 from .entity import LGSoundbarEntity
+from .names import (
+    EQUALISERS,
+    FUNCTIONS,
+    current_sound_mode,
+    current_source,
+    find_index,
+    sound_mode_options,
+    source_options,
+)
 from .protocol import MSG_EQ, MSG_FUNC, MSG_SPK
-
-# Index -> name maps from the protocol. Unknown (newer) indices fall back to a
-# stable generic label so selection still round-trips.
-FUNCTIONS = [
-    "Wi-Fi",
-    "Bluetooth",
-    "Portable",
-    "Aux",
-    "Optical",
-    "CP",
-    "HDMI",
-    "ARC",
-    "Spotify",
-    "Optical 2",
-    "HDMI 2",
-    "HDMI 3",
-    "LG TV",
-    "Mic",
-    "Chromecast",
-    "Optical/HDMI ARC",
-    "LG Optical",
-    "FM",
-    "USB",
-    "USB 2",
-]
-
-# Sound-mode (equaliser) IDs. The legacy positional IDs (0-18) come from
-# python-temescal; newer bars (e.g. the S95TR, 2024) advertise higher IDs that
-# don't fit that list, so this is an explicit ID -> name map. IDs 19/21/22/26
-# were confirmed on an S95TR. Note: a bar only switches to modes it actually
-# supports for the current source/content; selecting an unsupported one makes it
-# fall back to its default (e.g. AI Sound Pro), which is the bar's behaviour, not
-# a bug here.
-EQUALISERS: dict[int, str] = {
-    0: "Standard",
-    1: "Bass",
-    2: "Flat",
-    3: "Boost",
-    4: "Treble and Bass",
-    5: "User",
-    6: "Music",
-    7: "Cinema",
-    8: "Night",
-    9: "News",
-    10: "Voice",
-    11: "ia_sound",
-    12: "Adaptive Sound Control",
-    13: "Movie",
-    14: "Bass Blast",
-    15: "Dolby Atmos",
-    16: "DTS Virtual X",
-    17: "Bass Boost Plus",
-    18: "DTS X",
-    19: "AI Sound Pro",
-    21: "Sports",
-    22: "Game",
-    26: "Clear Voice Pro",
-}
-
-
-def _name(names: dict[int, str] | list[str], index: int, prefix: str) -> str:
-    if isinstance(names, dict):
-        if index in names:
-            return names[index]
-    elif 0 <= index < len(names):
-        return names[index]
-    return f"{prefix} {index}"
 
 
 async def async_setup_entry(
@@ -177,37 +119,28 @@ class LGSoundbarMediaPlayer(LGSoundbarEntity, MediaPlayerEntity):
 
     @property
     def source_list(self) -> list[str]:
-        return [
-            _name(FUNCTIONS, idx, "Source")
-            for idx in self._data.get("ai_func_list", [])
-        ]
+        return [name for _, name in source_options(self._data)]
 
     @property
     def source(self) -> str | None:
-        idx = self._data.get("i_curr_func")
-        return None if idx is None else _name(FUNCTIONS, idx, "Source")
+        return current_source(self._data)
 
     async def async_select_source(self, source: str) -> None:
-        for idx in self._data.get("ai_func_list", []):
-            if _name(FUNCTIONS, idx, "Source") == source:
-                await self.coordinator.async_set_key(MSG_FUNC, "i_curr_func", idx)
-                return
+        idx = find_index(self._data, "ai_func_list", FUNCTIONS, "Source", source)
+        if idx is not None:
+            await self.coordinator.async_set_key(MSG_FUNC, "i_curr_func", idx)
 
     # -- sound mode (equaliser) ---------------------------------------------
 
     @property
     def sound_mode_list(self) -> list[str]:
-        return [
-            _name(EQUALISERS, idx, "Mode") for idx in self._data.get("ai_eq_list", [])
-        ]
+        return [name for _, name in sound_mode_options(self._data)]
 
     @property
     def sound_mode(self) -> str | None:
-        idx = self._data.get("i_curr_eq")
-        return None if idx is None else _name(EQUALISERS, idx, "Mode")
+        return current_sound_mode(self._data)
 
     async def async_select_sound_mode(self, sound_mode: str) -> None:
-        for idx in self._data.get("ai_eq_list", []):
-            if _name(EQUALISERS, idx, "Mode") == sound_mode:
-                await self.coordinator.async_set_key(MSG_EQ, "i_curr_eq", idx)
-                return
+        idx = find_index(self._data, "ai_eq_list", EQUALISERS, "Mode", sound_mode)
+        if idx is not None:
+            await self.coordinator.async_set_key(MSG_EQ, "i_curr_eq", idx)
