@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   poll the bar doesn't answer no longer returns the cached values.
 - Commands sent while disconnected raise a clear `HomeAssistantError` instead
   of a traceback.
+- If the bar can't be reached when Home Assistant starts, setup is retried
+  (`ConfigEntryNotReady`) instead of coming up with missing entities.
 
 ## [0.1.8] - 2026-06-27
 
