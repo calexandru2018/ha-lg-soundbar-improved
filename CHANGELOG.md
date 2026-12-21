@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-21
+
+### Changed
+- HACS lists this fork as **ha-lg-soundbar-improved** (the repository name)
+  instead of "LG Soundbar Plus", so it can't be mistaken for upstream. The
+  integration's name and domain in Home Assistant are unchanged.
+
 ## [1.0.0] - 2026-12-21
 
 First release of the improved fork
