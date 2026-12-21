@@ -1,6 +1,36 @@
-# LG Soundbar over local network — Home Assistant integration
+# LG Soundbar over local network — Home Assistant integration (improved fork)
 
 [![hacs][hacs-badge]][hacs] [![validate][validate-badge]][validate-workflow] [![tests][tests-badge]][tests-workflow]
+
+> [!WARNING]
+> **Built with Claude Code — use at your own risk.** The changes in this fork
+> were written with [Claude Code](https://claude.com/claude-code), Anthropic's
+> AI coding assistant, and reviewed by the maintainer. They are unit-tested,
+> but this is an unofficial integration provided **as is, without warranty of
+> any kind** (see [LICENSE](LICENSE)). It sends commands to your soundbar; you
+> are responsible for what it does in your home.
+
+This is a fork of
+[`diogolccsilva/ha-lg-soundbar`](https://github.com/diogolccsilva/ha-lg-soundbar)
+("LG Soundbar Plus"). It keeps the same integration (domain
+`lg_soundbar_plus`) and adds:
+
+- **Reliable reconnects.** Upstream can get stuck on a dead connection (the bar
+  drops off the network without closing the socket, e.g. after a deep standby):
+  every command then fails with `BrokenPipeError` and the entities keep showing
+  their last state, often "off", until Home Assistant is restarted. This fork
+  detects that (TCP keepalive, a read timeout, failed sends) and reconnects on
+  its own.
+- **Honest state.** While the bar is unreachable its entities show
+  *unavailable* instead of stale values, commands give a clear error, and if
+  the bar is unreachable when Home Assistant starts, setup is retried instead of
+  coming up with missing entities.
+- **Surround switch** (upstream
+  [issue #1](https://github.com/diogolccsilva/ha-lg-soundbar/issues/1)): the
+  app's "Surround Sound Setting", on bars that report it.
+
+See [`CHANGELOG.md`](CHANGELOG.md) for details. Fixes are offered back to
+upstream where they fit.
 
 A **local** Home Assistant integration for LG soundbars that talks to the bar
 directly over your network (**TCP port 9741**, the legacy "LG Soundbar / WiFi
@@ -11,7 +41,8 @@ integration does not — most notably the **per-channel speaker levels**
 (subwoofer, center, side, rear, height, dialog) — as proper Home Assistant
 controls.
 
-Built and verified against an **LG S95TR** (9.1.5).
+Upstream was built and verified against an **LG S95TR** (9.1.5); this fork is
+used with an **LG S80TR**.
 
 ## Features
 
@@ -24,7 +55,8 @@ A single Home Assistant **device** per soundbar, with:
 - **EQ tone** — bass, middle, treble.
 - **AV sync** — audio delay (0–300 ms) to fix lip-sync.
 - **Sound-processing switches** — Neural:X, Dynamic Range Control, Night mode,
-  Auto volume, Auto power, Voice feedback.
+  Auto volume, Auto power, Voice feedback, Surround (all connected speakers;
+  only on bars that report it).
 - **Display brightness** — front-panel mode (Auto brightness / Auto off /
   Always on).
 - **Real-time updates** — the soundbar *pushes* changes (from the app, remote,
@@ -51,10 +83,17 @@ level controls is discovered from each bar, so it adapts to your channel layout.
 ### HACS (recommended)
 
 1. HACS → **⋮** → **Custom repositories**.
-2. Add `https://github.com/diogolccsilva/ha-lg-soundbar` with category
-   **Integration**.
+2. Add `https://github.com/calexandru2018/ha-lg-soundbar-improved` with
+   category **Integration**.
 3. Search HACS for **LG Soundbar Plus** and **Download** it.
 4. **Restart** Home Assistant.
+
+### Switching from upstream
+
+Both use the same folder and domain (`custom_components/lg_soundbar_plus/`),
+so this fork replaces upstream in place: your config entry and entities are
+kept. Install only one of them — if you installed upstream through HACS,
+remove that repository from HACS first, then install this one and restart.
 
 ### Manual
 
@@ -88,33 +127,62 @@ Copy `custom_components/lg_soundbar_plus/` into your Home Assistant
   current audio (e.g. **Dialog level** / "Dialog Control" is only offered with
   DTS:X content). The integration doesn't replicate that UI gating — the bar
   still accepts the write, so the control stays usable in Home Assistant.
+- **Connection loss**: if the bar stops answering, its entities go
+  *unavailable* within about a minute (TCP keepalive) or, at the latest, after
+  three scan intervals without a reply, and come back on their own once it
+  answers again. If they stay unavailable while the bar is on, check that it
+  still answers on port `9741` and that Wi-Fi/network standby is enabled; some
+  bars only reopen the port after being unplugged for ~30 s.
 
 ## Development
 
+Needs **Python 3.14** (Home Assistant's own requirement).
+
 ```bash
-python -m venv .venv
-.venv/Scripts/activate      # Windows
+python3.14 -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements_test.txt
-ruff check .
+ruff check . && ruff format --check .
 pytest
 ```
 
-The protocol layer (`custom_components/lg_soundbar_plus/protocol.py`) only
-depends on `pycryptodome` and is unit-tested in `tests/`.
+The tests in `tests/`:
+
+- `test_protocol.py`: the wire protocol (encryption, framing).
+- `test_connection.py`: the connection lifecycle (bar drops the connection,
+  silent half-open connection, failed send, shutdown) against a local fake
+  soundbar over a real socket.
+- `test_init.py`: the integration running inside Home Assistant (via
+  [pytest-homeassistant-custom-component](https://github.com/MatthewFlamm/pytest-homeassistant-custom-component))
+  with a fake client: setup and retry, entities going unavailable and
+  recovering, error messages, and the Surround switch.
+
+GitHub Actions runs lint, format check and the full test suite on every push
+and pull request (`.github/workflows/tests.yml`), plus hassfest and the HACS
+validation (`.github/workflows/validate.yml`).
 
 ## Credits
 
-The wire protocol is derived from the Apache-2.0 licensed
+The integration was created by
+[@diogolccsilva](https://github.com/diogolccsilva) in
+[`diogolccsilva/ha-lg-soundbar`](https://github.com/diogolccsilva/ha-lg-soundbar);
+this fork builds on it. The Surround switch follows the findings reported in
+upstream issue #1. The wire protocol is derived from the Apache-2.0 licensed
 [`google/python-temescal`](https://github.com/google/python-temescal). See
 [`NOTICE`](NOTICE).
 
 ## Disclaimer
 
-This is an unofficial, community integration. "LG" and "ThinQ" are trademarks of
-their respective owners. Use at your own risk.
+This is an unofficial, community integration, not affiliated with or endorsed
+by LG. "LG" and "ThinQ" are trademarks of their respective owners.
 
-This integration was built with AI assistance and tested on real hardware by the
-author.
+**Use at your own risk.** The software is provided as is, without warranty of
+any kind; see [LICENSE](LICENSE).
+
+**AI-assisted.** Upstream was built with AI assistance and tested on real
+hardware by its author. The changes in this fork were written with
+[Claude Code](https://claude.com/claude-code) (Anthropic) and reviewed by the
+fork's maintainer. Read the code before you rely on it.
 
 ## License
 
@@ -122,7 +190,7 @@ author.
 
 [hacs]: https://github.com/hacs/integration
 [hacs-badge]: https://img.shields.io/badge/HACS-Custom-41BDF5.svg
-[validate-badge]: https://github.com/diogolccsilva/ha-lg-soundbar/actions/workflows/validate.yml/badge.svg
-[validate-workflow]: https://github.com/diogolccsilva/ha-lg-soundbar/actions/workflows/validate.yml
-[tests-badge]: https://github.com/diogolccsilva/ha-lg-soundbar/actions/workflows/tests.yml/badge.svg
-[tests-workflow]: https://github.com/diogolccsilva/ha-lg-soundbar/actions/workflows/tests.yml
+[validate-badge]: https://github.com/calexandru2018/ha-lg-soundbar-improved/actions/workflows/validate.yml/badge.svg
+[validate-workflow]: https://github.com/calexandru2018/ha-lg-soundbar-improved/actions/workflows/validate.yml
+[tests-badge]: https://github.com/calexandru2018/ha-lg-soundbar-improved/actions/workflows/tests.yml/badge.svg
+[tests-workflow]: https://github.com/calexandru2018/ha-lg-soundbar-improved/actions/workflows/tests.yml

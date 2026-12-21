@@ -8,6 +8,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
@@ -42,14 +43,18 @@ class LGSoundbarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=entry,
             name=name,
             update_interval=timedelta(seconds=scan),
         )
         self.host = host
         self.device_name = name
         self.unique_id = unique_id
+        self._scan_interval = scan
         self._client: LGSoundbarClient | None = None
         self._cache: dict[str, Any] = {}
+        # Counts pushes/answers, so a poll can tell whether the bar replied.
+        self._messages_received = 0
 
     async def _async_update_data(self) -> dict[str, Any]:
         if self._client is None:
@@ -57,6 +62,9 @@ class LGSoundbarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.host,
                 on_message=self._on_message_threadsafe,
                 on_availability=self._on_availability_threadsafe,
+                # Every poll gets an answer, so silence for a few polls means the
+                # connection is dead (see protocol.py).
+                read_timeout=max(3 * self._scan_interval, 90),
             )
             # Give the background socket a moment to come up so the first poll
             # returns data instead of waiting a whole interval.
@@ -65,6 +73,10 @@ class LGSoundbarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     break
                 await asyncio.sleep(0.25)
 
+        if not self._client.available:
+            raise UpdateFailed(f"Soundbar {self.host} not connected")
+
+        received_before = self._messages_received
         try:
             await self.hass.async_add_executor_job(self._client.request_all)
         except ConnectionError as err:
@@ -73,7 +85,9 @@ class LGSoundbarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Let the push callback merge the responses that come back.
         await asyncio.sleep(RESPONSE_GRACE)
 
-        if not self._cache:
+        # Without a reply the cache is only the last known state: don't present
+        # it as current.
+        if not self._cache or self._messages_received == received_before:
             raise UpdateFailed(f"No response from soundbar {self.host}")
         return dict(self._cache)
 
@@ -87,6 +101,7 @@ class LGSoundbarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @callback
     def _handle_message(self, message: dict) -> None:
+        self._messages_received += 1
         data = message.get("data")
         if not isinstance(data, dict):
             return
@@ -96,10 +111,25 @@ class LGSoundbarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     @callback
     def _handle_availability(self, available: bool) -> None:
         if not available:
+            # Mark the entities unavailable now instead of keeping the last
+            # known state until the next poll; the next push restores them.
+            self.async_set_update_error(
+                UpdateFailed(f"Lost connection to soundbar {self.host}")
+            )
             return
         # On (re)connect, ask for a fresh snapshot.
         if self._client is not None:
-            self.hass.async_add_executor_job(self._client.request_all)
+            self.hass.async_add_executor_job(self._request_all_quietly)
+
+    def _request_all_quietly(self) -> None:
+        """Fire-and-forget refresh; a failure here is already handled by the client."""
+        client = self._client
+        if client is None:
+            return
+        try:
+            client.request_all()
+        except ConnectionError as err:
+            _LOGGER.debug("%s: refresh after reconnect failed (%s)", self.host, err)
 
     # -- control -------------------------------------------------------------
 
@@ -109,9 +139,16 @@ class LGSoundbarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         The bar echoes the real value back via a push shortly after, so any
         device-side clamping/scaling self-corrects.
         """
-        if self._client is None:
-            raise UpdateFailed("Soundbar not connected")
-        await self.hass.async_add_executor_job(self._client.set, message, {key: value})
+        if self._client is None or not self._client.available:
+            raise HomeAssistantError(f"Soundbar {self.host} is not connected")
+        try:
+            await self.hass.async_add_executor_job(
+                self._client.set, message, {key: value}
+            )
+        except ConnectionError as err:
+            raise HomeAssistantError(
+                f"Could not send to soundbar {self.host}: {err}"
+            ) from err
         self._cache[key] = value
         self.async_set_updated_data(dict(self._cache))
 

@@ -7,6 +7,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-21
+
+First release of the improved fork
+([calexandru2018/ha-lg-soundbar-improved](https://github.com/calexandru2018/ha-lg-soundbar-improved)),
+based on upstream 0.1.8. The changes were written with Claude Code; use at your
+own risk.
+
+### Added
+- **Surround** switch (`b_rear`, written via `SETTING_VIEW_INFO`) — the app's
+  "Surround Sound Setting": sound is output through all connected speakers.
+  Created only when the bar reports `b_rear`. Reported and verified on a DS90TR
+  (issue #1).
+
+### Fixed
+- **Dead connections are now detected and reopened.** If the bar dropped off
+  the network without closing the socket (half-open TCP, e.g. after a deep
+  standby), the listener blocked in `recv` forever: every command failed with
+  `BrokenPipeError` and the entities kept showing the last known state (often
+  "off") until Home Assistant was restarted. The client now uses TCP keepalive,
+  a read timeout derived from the scan interval, and drops the socket when a
+  send fails, so it reconnects on its own.
+- **Entities go unavailable while the bar is unreachable** instead of showing
+  stale state: a lost connection marks the coordinator failed right away, and a
+  poll the bar doesn't answer no longer returns the cached values.
+- Commands sent while disconnected raise a clear `HomeAssistantError` instead
+  of a traceback.
+- If the bar can't be reached when Home Assistant starts, setup is retried
+  (`ConfigEntryNotReady`) instead of coming up with missing entities.
+- The connection thread now stops when the integration is unloaded or Home
+  Assistant shuts down, instead of lingering in its reconnect back-off.
+
+### Tests
+- Integration tests that run the integration inside Home Assistant
+  (`tests/test_init.py`) and connection-lifecycle tests against a fake soundbar
+  (`tests/test_connection.py`). CI runs lint, format check and all tests on
+  Python 3.14 on every push and pull request.
+
+## Upstream history
+
+Releases of [diogolccsilva/ha-lg-soundbar](https://github.com/diogolccsilva/ha-lg-soundbar),
+which this fork is based on.
+
 ## [0.1.8] - 2026-06-27
 
 ### Added

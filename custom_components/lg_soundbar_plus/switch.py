@@ -42,6 +42,9 @@ TOGGLE_SPECS: tuple[ToggleSpec, ...] = (
         translation_key="voice_feedback",
         icon="mdi:account-voice",
     ),
+    # The app's "Surround Sound Setting" ("Sound is output through all
+    # connected speakers"). Only bars that report b_rear get it (issue #1).
+    ToggleSpec(key="b_rear", translation_key="surround", icon="mdi:speaker-multiple"),
 )
 
 
