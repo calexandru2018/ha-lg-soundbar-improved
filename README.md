@@ -85,7 +85,8 @@ level controls is discovered from each bar, so it adapts to your channel layout.
 1. HACS → **⋮** → **Custom repositories**.
 2. Add `https://github.com/calexandru2018/ha-lg-soundbar-improved` with
    category **Integration**.
-3. Search HACS for **LG Soundbar Plus** and **Download** it.
+3. Search HACS for **LG Soundbar Improved** and **Download** it. (Upstream is
+   listed as "LG Soundbar Plus".)
 4. **Restart** Home Assistant.
 
 ### Switching from upstream
@@ -103,7 +104,7 @@ Copy `custom_components/lg_soundbar_plus/` into your Home Assistant
 ## Configuration
 
 1. **Settings → Devices & Services → + Add Integration**.
-2. Search for **LG Soundbar Plus**.
+2. Search for **LG Soundbar Improved**.
 3. Enter the soundbar's **IP address**. It's verified by reading the bar's
    product info.
 

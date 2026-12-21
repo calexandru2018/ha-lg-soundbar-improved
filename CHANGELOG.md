@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-21
+
+### Changed
+- The fork is now called **LG Soundbar Improved**, in HACS and in Home
+  Assistant's integration list, instead of upstream's "LG Soundbar Plus", so
+  the two can't be mistaken for each other. The domain (`lg_soundbar_plus`)
+  is unchanged, so existing config entries and entity IDs are kept.
+
 ## [1.0.0] - 2026-12-21
 
 First release of the improved fork
