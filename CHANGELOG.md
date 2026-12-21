@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "off") until Home Assistant was restarted. The client now uses TCP keepalive,
   a read timeout derived from the scan interval, and drops the socket when a
   send fails, so it reconnects on its own.
+- **Entities go unavailable while the bar is unreachable** instead of showing
+  stale state: a lost connection marks the coordinator failed right away, and a
+  poll the bar doesn't answer no longer returns the cached values.
 
 ## [0.1.8] - 2026-06-27
 

@@ -51,6 +51,8 @@ class LGSoundbarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._scan_interval = scan
         self._client: LGSoundbarClient | None = None
         self._cache: dict[str, Any] = {}
+        # Counts pushes/answers, so a poll can tell whether the bar replied.
+        self._messages_received = 0
 
     async def _async_update_data(self) -> dict[str, Any]:
         if self._client is None:
@@ -69,6 +71,10 @@ class LGSoundbarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     break
                 await asyncio.sleep(0.25)
 
+        if not self._client.available:
+            raise UpdateFailed(f"Soundbar {self.host} not connected")
+
+        received_before = self._messages_received
         try:
             await self.hass.async_add_executor_job(self._client.request_all)
         except ConnectionError as err:
@@ -77,7 +83,9 @@ class LGSoundbarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Let the push callback merge the responses that come back.
         await asyncio.sleep(RESPONSE_GRACE)
 
-        if not self._cache:
+        # Without a reply the cache is only the last known state: don't present
+        # it as current.
+        if not self._cache or self._messages_received == received_before:
             raise UpdateFailed(f"No response from soundbar {self.host}")
         return dict(self._cache)
 
@@ -91,6 +99,7 @@ class LGSoundbarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @callback
     def _handle_message(self, message: dict) -> None:
+        self._messages_received += 1
         data = message.get("data")
         if not isinstance(data, dict):
             return
@@ -100,6 +109,11 @@ class LGSoundbarCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     @callback
     def _handle_availability(self, available: bool) -> None:
         if not available:
+            # Mark the entities unavailable now instead of keeping the last
+            # known state until the next poll; the next push restores them.
+            self.async_set_update_error(
+                UpdateFailed(f"Lost connection to soundbar {self.host}")
+            )
             return
         # On (re)connect, ask for a fresh snapshot.
         if self._client is not None:
