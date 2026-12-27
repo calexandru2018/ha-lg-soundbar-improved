@@ -44,8 +44,7 @@ BAR_STATE: dict[str, dict[str, Any]] = {
         "b_night_time": False,
         "b_rear": False,
         "i_rear_level": 6,
-        "b_support_avsmrm": True,
-        "b_avsmrm_status": False,
+        "i_calibration_status": 3,
     },
     MSG_EQ: {"i_curr_eq": 19, "ai_eq_list": [19, 26]},
     MSG_FUNC: {"i_curr_func": 6, "ai_func_list": [6, 7]},
@@ -379,13 +378,10 @@ async def test_status_binary_sensors_read_their_fields(
     await _setup(hass)
     spotify = _entity_id(hass, "binary_sensor", "b_spotify_connect")
     wowcast = _entity_id(hass, "binary_sensor", "b_wow_connect")
-    calibration = _entity_id(hass, "binary_sensor", "b_avsmrm_status")
     assert spotify is not None
     assert wowcast is not None
-    assert calibration is not None
     assert hass.states.get(spotify).state == STATE_OFF
     assert hass.states.get(wowcast).state == STATE_OFF
-    assert hass.states.get(calibration).state == STATE_OFF
 
     client = fake_client.instances[0]
     client.state[MSG_SPK]["b_spotify_connect"] = True
@@ -393,13 +389,32 @@ async def test_status_binary_sensors_read_their_fields(
     await _wait_for_state(hass, spotify, STATE_ON)
 
 
-async def test_no_room_calibration_sensor_without_support(
+async def test_calibration_status_sensor_maps_and_shows_progress(
     hass: HomeAssistant, fake_client
 ) -> None:
-    # Bars that don't support AI Room Calibration don't get the status sensor.
-    BAR_STATE[MSG_SETTING]["b_support_avsmrm"] = False
+    await _setup(hass)
+    sensor = _entity_id(hass, "sensor", "calibration_status")
+    assert sensor is not None
+    # i_calibration_status 3 -> calibrated, and no stale progress at rest.
+    assert hass.states.get(sensor).state == "calibrated"
+    assert "progress" not in hass.states.get(sensor).attributes
+
+    # While measuring it maps to "measuring" and surfaces live progress.
+    client = fake_client.instances[0]
+    client.state[MSG_SETTING]["i_calibration_status"] = 1
+    client.state[MSG_SETTING]["i_progress"] = 45
+    client.request_all()
+    await _wait_for_state(hass, sensor, "measuring")
+    assert hass.states.get(sensor).attributes["progress"] == 45
+
+
+async def test_no_calibration_sensor_when_bar_lacks_the_field(
+    hass: HomeAssistant, fake_client
+) -> None:
+    # Bars that don't report calibration state get no calibration sensor.
+    del BAR_STATE[MSG_SETTING]["i_calibration_status"]
     try:
         await _setup(hass)
-        assert _entity_id(hass, "binary_sensor", "b_avsmrm_status") is None
+        assert _entity_id(hass, "sensor", "calibration_status") is None
     finally:
-        BAR_STATE[MSG_SETTING]["b_support_avsmrm"] = True
+        BAR_STATE[MSG_SETTING]["i_calibration_status"] = 3

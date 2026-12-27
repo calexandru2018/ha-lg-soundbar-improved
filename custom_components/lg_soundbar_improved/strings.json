@@ -53,12 +53,20 @@
       "surround": { "name": "Surround" }
     },
     "sensor": {
-      "content_format": { "name": "Content format" }
+      "content_format": { "name": "Content format" },
+      "calibration_status": {
+        "name": "Room calibration",
+        "state": {
+          "not_calibrated": "Not calibrated",
+          "measuring": "Measuring",
+          "processing": "Processing",
+          "calibrated": "Calibrated"
+        }
+      }
     },
     "binary_sensor": {
       "spotify_connect": { "name": "Spotify Connect" },
-      "wowcast": { "name": "WOWCAST" },
-      "room_calibration": { "name": "Room calibration" }
+      "wowcast": { "name": "WOWCAST" }
     },
     "select": {
       "sound_mode": { "name": "Sound mode" },

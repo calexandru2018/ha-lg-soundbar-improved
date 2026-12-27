@@ -1,8 +1,9 @@
-"""Read-only status sensors: Spotify Connect, WOWCAST link, room calibration.
+"""Read-only status sensors: Spotify Connect and the WOWCAST link.
 
 These are things the LG app shows but can't be *controlled* over the local
 protocol — the bar only reports their state (pushed in real time), so they're
-exposed as binary sensors, not switches.
+exposed as binary sensors, not switches. (Room calibration is richer than a
+boolean, so it's a status sensor in ``sensor.py``.)
 """
 
 from __future__ import annotations
@@ -31,8 +32,6 @@ class BinarySpec:
     icon: str | None = None
     device_class: BinarySensorDeviceClass | None = None
     entity_category: EntityCategory | None = None
-    # Only create the entity when this capability key is truthy (if set).
-    requires: str | None = None
 
 
 BINARY_SPECS: tuple[BinarySpec, ...] = (
@@ -53,16 +52,6 @@ BINARY_SPECS: tuple[BinarySpec, ...] = (
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
-    # AI Room Calibration applied (b_avsmrm_status). Only on bars that support it
-    # (b_support_avsmrm). Running the calibration itself plays test tones and is
-    # left to the LG app; this only reflects whether it's active.
-    BinarySpec(
-        key="b_avsmrm_status",
-        translation_key="room_calibration",
-        icon="mdi:tune",
-        entity_category=EntityCategory.DIAGNOSTIC,
-        requires="b_support_avsmrm",
-    ),
 )
 
 
@@ -75,9 +64,7 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     data = coordinator.data or {}
     async_add_entities(
-        LGSoundbarBinary(coordinator, spec)
-        for spec in BINARY_SPECS
-        if spec.key in data and (spec.requires is None or data.get(spec.requires))
+        LGSoundbarBinary(coordinator, spec) for spec in BINARY_SPECS if spec.key in data
     )
 
 

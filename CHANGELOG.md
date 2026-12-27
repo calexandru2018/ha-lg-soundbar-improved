@@ -18,19 +18,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   over Spotify Connect (`b_spotify_connect`).
 - **WOWCAST** binary sensor (diagnostic) — whether the LG WOWCAST wireless
   TV↔soundbar audio link is connected (`b_wow_connect`).
-- **Room calibration** binary sensor (diagnostic) — whether AI Room Calibration
-  is applied (`b_avsmrm_status`), created only on bars that support it
-  (`b_support_avsmrm`).
+- **Room calibration** sensor (diagnostic) — the AI Room Calibration state
+  (`i_calibration_status`: idle / measuring / processing / calibrated), with live
+  progress as an attribute while a measurement runs.
 
 ### Notes
-- These four are **read-only**: the local protocol reports them but exposes no
-  command to change them. Running room calibration or sound diagnosis, and Google
-  Cast / Spotify Connect / TV remote-share setup, stay in the LG app.
+- All four are **read-only**: the local protocol reports them but exposes no
+  usable setter. Room calibration is measured with the **phone's microphone** via
+  the LG app, so Home Assistant reads its state but can't start it; Sound
+  Diagnosis, Google Cast, Spotify Connect and TV remote-share setup also stay in
+  the app. (A live wire capture of a calibration run on an S80TR informed the
+  state mapping: `i_calibration_status` 0→1→2→3.)
 
 ### Tests
-- The content-format sensor trims the value and follows the stream; the status
-  binary sensors read their fields; and no room-calibration sensor is created on
-  a bar that doesn't report `b_support_avsmrm`.
+- The content-format sensor trims the value and follows the stream; the room-
+  calibration sensor maps `i_calibration_status` and shows progress while
+  measuring; the status binary sensors read their fields; and no calibration
+  sensor is created on a bar that doesn't report the field.
 
 ## [1.0.4] - 2026-12-21
 
