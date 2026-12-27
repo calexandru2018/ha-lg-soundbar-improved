@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-27
+
+### Added
+- **Content format** sensor — the decoded format of the current audio
+  (`s_audio_source`), e.g. *PCM*, *Dolby Atmos*, *DTS*. This is the small format
+  chip the LG app shows under the sound mode; it follows the incoming stream in
+  real time.
+- **Spotify Connect** binary sensor — on while something is streaming to the bar
+  over Spotify Connect (`b_spotify_connect`).
+- **WOWCAST** binary sensor (diagnostic) — whether the LG WOWCAST wireless
+  TV↔soundbar audio link is connected (`b_wow_connect`).
+- **Room calibration** binary sensor (diagnostic) — whether AI Room Calibration
+  is applied (`b_avsmrm_status`), created only on bars that support it
+  (`b_support_avsmrm`).
+
+### Notes
+- These four are **read-only**: the local protocol reports them but exposes no
+  command to change them. Running room calibration or sound diagnosis, and Google
+  Cast / Spotify Connect / TV remote-share setup, stay in the LG app.
+
+### Tests
+- The content-format sensor trims the value and follows the stream; the status
+  binary sensors read their fields; and no room-calibration sensor is created on
+  a bar that doesn't report `b_support_avsmrm`.
+
 ## [1.0.4] - 2026-12-21
 
 ### Fixed

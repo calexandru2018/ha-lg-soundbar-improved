@@ -52,6 +52,14 @@
       "voice_feedback": { "name": "Voice feedback" },
       "surround": { "name": "Surround" }
     },
+    "sensor": {
+      "content_format": { "name": "Content format" }
+    },
+    "binary_sensor": {
+      "spotify_connect": { "name": "Spotify Connect" },
+      "wowcast": { "name": "WOWCAST" },
+      "room_calibration": { "name": "Room calibration" }
+    },
     "select": {
       "sound_mode": { "name": "Sound mode" },
       "input": { "name": "Input" },

@@ -31,8 +31,22 @@ from custom_components.lg_soundbar_improved.protocol import (
 UNIQUE_ID = "test-soundbar-uuid"
 
 BAR_STATE: dict[str, dict[str, Any]] = {
-    MSG_SPK: {"b_powerstatus": True, "i_vol": 6, "i_vol_max": 100, "b_mute": False},
-    MSG_SETTING: {"b_night_time": False, "b_rear": False, "i_rear_level": 6},
+    MSG_SPK: {
+        "b_powerstatus": True,
+        "i_vol": 6,
+        "i_vol_max": 100,
+        "b_mute": False,
+        "s_audio_source": " PCM ",
+        "b_spotify_connect": False,
+        "b_wow_connect": False,
+    },
+    MSG_SETTING: {
+        "b_night_time": False,
+        "b_rear": False,
+        "i_rear_level": 6,
+        "b_support_avsmrm": True,
+        "b_avsmrm_status": False,
+    },
     MSG_EQ: {"i_curr_eq": 19, "ai_eq_list": [19, 26]},
     MSG_FUNC: {"i_curr_func": 6, "ai_func_list": [6, 7]},
     MSG_PRODUCT: {"s_model_name": "S80TR", "s_dev_mac": "44:27:45:00:00:01"},
@@ -341,3 +355,51 @@ async def test_unlisted_current_input_is_shown_not_unknown(
         assert hass.states.get(player).attributes["source"] == "HDMI eARC"
     finally:
         BAR_STATE[MSG_FUNC] = {"i_curr_func": 6, "ai_func_list": [6, 7]}
+
+
+async def test_content_format_sensor_reports_decoded_format(
+    hass: HomeAssistant, fake_client
+) -> None:
+    await _setup(hass)
+    sensor = _entity_id(hass, "sensor", "content_format")
+    assert sensor is not None
+    # The bar pads the value (" PCM "); the sensor trims it.
+    assert hass.states.get(sensor).state == "PCM"
+
+    # It follows the incoming stream, pushed in real time.
+    client = fake_client.instances[0]
+    client.state[MSG_SPK]["s_audio_source"] = "Dolby Atmos"
+    client.request_all()
+    await _wait_for_state(hass, sensor, "Dolby Atmos")
+
+
+async def test_status_binary_sensors_read_their_fields(
+    hass: HomeAssistant, fake_client
+) -> None:
+    await _setup(hass)
+    spotify = _entity_id(hass, "binary_sensor", "b_spotify_connect")
+    wowcast = _entity_id(hass, "binary_sensor", "b_wow_connect")
+    calibration = _entity_id(hass, "binary_sensor", "b_avsmrm_status")
+    assert spotify is not None
+    assert wowcast is not None
+    assert calibration is not None
+    assert hass.states.get(spotify).state == STATE_OFF
+    assert hass.states.get(wowcast).state == STATE_OFF
+    assert hass.states.get(calibration).state == STATE_OFF
+
+    client = fake_client.instances[0]
+    client.state[MSG_SPK]["b_spotify_connect"] = True
+    client.request_all()
+    await _wait_for_state(hass, spotify, STATE_ON)
+
+
+async def test_no_room_calibration_sensor_without_support(
+    hass: HomeAssistant, fake_client
+) -> None:
+    # Bars that don't support AI Room Calibration don't get the status sensor.
+    BAR_STATE[MSG_SETTING]["b_support_avsmrm"] = False
+    try:
+        await _setup(hass)
+        assert _entity_id(hass, "binary_sensor", "b_avsmrm_status") is None
+    finally:
+        BAR_STATE[MSG_SETTING]["b_support_avsmrm"] = True
