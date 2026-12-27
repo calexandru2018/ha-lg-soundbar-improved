@@ -64,6 +64,12 @@ A single Home Assistant **device** per soundbar, with:
   only on bars that report it).
 - **Display brightness** — front-panel mode (Auto brightness / Auto off /
   Always on).
+- **Content format** — a sensor showing the decoded format of what's playing
+  (PCM, Dolby Atmos, DTS, …): the little format chip the LG app shows under the
+  sound mode.
+- **Status sensors** — read-only: *AI Room Calibration* state (idle / measuring /
+  processing / calibrated, with live progress while it runs), *Spotify Connect
+  active*, and whether the *LG WOWCAST* link is connected.
 - **Real-time updates** — the soundbar *pushes* changes (from the app, remote,
   or front panel), so Home Assistant stays in sync without aggressive polling.
 
@@ -151,6 +157,16 @@ Copy `custom_components/lg_soundbar_improved/` into your Home Assistant
   bar only switches to modes valid for the current source/content — selecting an
   unsupported one makes the bar fall back to its default (e.g. AI Sound Pro).
   That's the soundbar's own behaviour, not a limitation of the integration.
+- **App-only features**: some things in the LG app have no usable local command
+  over port `9741`, so they aren't controls here — **Sound Diagnosis**, and
+  **Google Cast** / **Spotify Connect** / **TV remote-share** setup. Where the
+  bar reports their *state* it's surfaced as a read-only sensor (Content format,
+  Spotify Connect active, WOWCAST connected, Room Calibration state).
+- **Room Calibration can't be started from Home Assistant**: the LG app measures
+  the room with your **phone's microphone** while the bar plays test tones, so it
+  has to be run from the app. The integration *reads* the calibration state
+  (idle / measuring / processing / calibrated) but can't trigger it — there's no
+  phone in the loop to record the room.
 - **Conditional controls**: the app greys some controls out depending on the
   current audio (e.g. **Dialog level** / "Dialog Control" is only offered with
   DTS:X content). The integration doesn't replicate that UI gating — the bar

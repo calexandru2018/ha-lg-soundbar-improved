@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-27
+
+### Added
+- **Content format** sensor — the decoded format of the current audio
+  (`s_audio_source`), e.g. *PCM*, *Dolby Atmos*, *DTS*. This is the small format
+  chip the LG app shows under the sound mode; it follows the incoming stream in
+  real time.
+- **Spotify Connect** binary sensor — on while something is streaming to the bar
+  over Spotify Connect (`b_spotify_connect`).
+- **WOWCAST** binary sensor (diagnostic) — whether the LG WOWCAST wireless
+  TV↔soundbar audio link is connected (`b_wow_connect`).
+- **Room calibration** sensor (diagnostic) — the AI Room Calibration state
+  (`i_calibration_status`: idle / measuring / processing / calibrated), with live
+  progress as an attribute while a measurement runs.
+
+### Notes
+- All four are **read-only**: the local protocol reports them but exposes no
+  usable setter. Room calibration is measured with the **phone's microphone** via
+  the LG app, so Home Assistant reads its state but can't start it; Sound
+  Diagnosis, Google Cast, Spotify Connect and TV remote-share setup also stay in
+  the app. (A live wire capture of a calibration run on an S80TR informed the
+  state mapping: `i_calibration_status` 0→1→2→3.)
+
+### Tests
+- The content-format sensor trims the value and follows the stream; the room-
+  calibration sensor maps `i_calibration_status` and shows progress while
+  measuring; the status binary sensors read their fields; and no calibration
+  sensor is created on a bar that doesn't report the field.
+
 ## [1.0.4] - 2026-12-21
 
 ### Fixed
