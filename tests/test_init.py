@@ -16,7 +16,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_NAME, STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lg_soundbar_improved.const import CONF_HOST, DOMAIN
@@ -26,6 +26,7 @@ from custom_components.lg_soundbar_improved.protocol import (
     MSG_PRODUCT,
     MSG_SETTING,
     MSG_SPK,
+    MSG_UPDATE,
 )
 
 UNIQUE_ID = "test-soundbar-uuid"
@@ -49,6 +50,14 @@ BAR_STATE: dict[str, dict[str, Any]] = {
     MSG_EQ: {"i_curr_eq": 19, "ai_eq_list": [19, 26]},
     MSG_FUNC: {"i_curr_func": 6, "ai_func_list": [6, 7]},
     MSG_PRODUCT: {"s_model_name": "S80TR", "s_dev_mac": "44:27:45:00:00:01"},
+    MSG_UPDATE: {
+        "b_update": False,
+        "o_system_ver": {
+            "s_main": "2603231",
+            "s_micom": "2606101",
+            "s_c4a": "1.68.cast_20240607",
+        },
+    },
 }
 
 
@@ -418,3 +427,33 @@ async def test_no_calibration_sensor_when_bar_lacks_the_field(
         assert _entity_id(hass, "sensor", "calibration_status") is None
     finally:
         BAR_STATE[MSG_SETTING]["i_calibration_status"] = 3
+
+
+async def test_firmware_version_sensor_and_device_field(
+    hass: HomeAssistant, fake_client
+) -> None:
+    await _setup(hass)
+    sensor = _entity_id(hass, "sensor", "firmware_version")
+    assert sensor is not None
+    state = hass.states.get(sensor)
+    # Main firmware is the state; micom/cast builds are attributes.
+    assert state.state == "2603231"
+    assert state.attributes["micom_version"] == "2606101"
+    assert state.attributes["cast_version"] == "1.68.cast_20240607"
+
+    # The main version also shows as the device's Firmware field.
+    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, UNIQUE_ID)})
+    assert device is not None
+    assert device.sw_version == "2603231"
+
+
+async def test_no_firmware_sensor_when_bar_lacks_version(
+    hass: HomeAssistant, fake_client
+) -> None:
+    # Bars that don't report UPDATE_VIEW_INFO get no firmware sensor.
+    saved = BAR_STATE.pop(MSG_UPDATE)
+    try:
+        await _setup(hass)
+        assert _entity_id(hass, "sensor", "firmware_version") is None
+    finally:
+        BAR_STATE[MSG_UPDATE] = saved

@@ -32,6 +32,12 @@ CALIBRATION_STATES: dict[int, str] = {
     3: "calibrated",
 }
 
+# Firmware report (UPDATE_VIEW_INFO -> ``o_system_ver``): the bar's software
+# versions, the same ones the LG app shows under "Software Version". ``s_main`` is
+# the main firmware (also surfaced as the device's Firmware field); ``s_micom``
+# is the microcontroller firmware and ``s_c4a`` the Google Cast build.
+SYSTEM_VER_KEY = "o_system_ver"
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -46,6 +52,8 @@ async def async_setup_entry(
         entities.append(LGSoundbarContentFormat(coordinator))
     if CALIBRATION_KEY in data:
         entities.append(LGSoundbarCalibrationStatus(coordinator))
+    if isinstance(data.get(SYSTEM_VER_KEY), dict):
+        entities.append(LGSoundbarFirmwareVersion(coordinator))
     async_add_entities(entities)
 
 
@@ -104,3 +112,34 @@ class LGSoundbarCalibrationStatus(LGSoundbarEntity, SensorEntity):
         if progress is None or raw not in (1, 2):
             return None
         return {"progress": progress}
+
+
+class LGSoundbarFirmwareVersion(LGSoundbarEntity, SensorEntity):
+    """The bar's firmware version (main), with micom/cast builds as attributes."""
+
+    _attr_translation_key = "firmware_version"
+    _attr_icon = "mdi:chip"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: LGSoundbarCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.unique_id}_firmware_version"
+
+    def _system_ver(self) -> dict[str, Any]:
+        data: dict[str, Any] = self.coordinator.data or {}
+        system_ver = data.get(SYSTEM_VER_KEY)
+        return system_ver if isinstance(system_ver, dict) else {}
+
+    @property
+    def native_value(self) -> str | None:
+        return self._system_ver().get("s_main") or None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        system_ver = self._system_ver()
+        attrs = {
+            "micom_version": system_ver.get("s_micom"),
+            "cast_version": system_ver.get("s_c4a"),
+        }
+        attrs = {k: v for k, v in attrs.items() if v}
+        return attrs or None

@@ -70,6 +70,9 @@ A single Home Assistant **device** per soundbar, with:
 - **Status sensors** — read-only: *AI Room Calibration* state (idle / measuring /
   processing / calibrated, with live progress while it runs), *Spotify Connect
   active*, and whether the *LG WOWCAST* link is connected.
+- **Firmware version** — shown as the device's *Firmware* field, and as a
+  diagnostic sensor (main version, with the micom and Google Cast builds as
+  attributes), so a silent firmware update is visible without opening the LG app.
 - **Real-time updates** — the soundbar *pushes* changes (from the app, remote,
   or front panel), so Home Assistant stays in sync without aggressive polling.
 

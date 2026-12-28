@@ -54,6 +54,7 @@
     },
     "sensor": {
       "content_format": { "name": "Content format" },
+      "firmware_version": { "name": "Firmware version" },
       "calibration_status": {
         "name": "Room calibration",
         "state": {

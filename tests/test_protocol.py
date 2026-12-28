@@ -47,3 +47,4 @@ def test_all_get_messages_present():
     assert protocol.MSG_SETTING in protocol.ALL_GET_MESSAGES
     assert protocol.MSG_EQ in protocol.ALL_GET_MESSAGES
     assert protocol.MSG_SPK in protocol.ALL_GET_MESSAGES
+    assert protocol.MSG_UPDATE in protocol.ALL_GET_MESSAGES

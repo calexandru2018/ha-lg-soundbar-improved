@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-28
+
+### Added
+- **Firmware version** on the device page — the bar's main software version
+  (`UPDATE_VIEW_INFO` → `o_system_ver.s_main`) now shows as the device's
+  *Firmware* field, the same value as the LG app's *Software Version* screen.
+- **Firmware version** sensor (diagnostic) — exposes the main version as its
+  state, with the microcontroller (`s_micom`) and Google Cast (`s_c4a`) builds as
+  attributes, so a silently-applied firmware update is visible in Home Assistant
+  without opening the LG app.
+
+### Changed
+- The poll now also requests `UPDATE_VIEW_INFO` (one extra read per cycle), which
+  carries the version report and the bar's own `b_update` "update available" flag.
+
 ## [1.1.0] - 2026-12-27
 
 ### Added
