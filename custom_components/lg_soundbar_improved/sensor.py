@@ -1,4 +1,4 @@
-"""Read-only sensors: current audio format (PCM/Dolby chip) and room-calibration state."""
+"""Read-only sensors: audio format, room-calibration state and firmware versions."""
 
 from __future__ import annotations
 
@@ -32,6 +32,19 @@ CALIBRATION_STATES: dict[int, str] = {
     3: "calibrated",
 }
 
+# Firmware report (UPDATE_VIEW_INFO -> ``o_system_ver``): the bar's software
+# versions, the same ones the LG app shows under "Software Version". ``s_main`` is
+# the main firmware (also surfaced as the device's Firmware field); ``s_micom``
+# is the microcontroller firmware and ``s_c4a`` the Google Cast build. Each is
+# exposed as its own diagnostic sensor.
+SYSTEM_VER_KEY = "o_system_ver"
+# subkey -> (unique_id suffix / translation key, icon)
+SYSTEM_VER_SENSORS: dict[str, tuple[str, str]] = {
+    "s_main": ("firmware_version", "mdi:chip"),
+    "s_micom": ("micom_version", "mdi:chip"),
+    "s_c4a": ("cast_version", "mdi:cast"),
+}
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -46,6 +59,13 @@ async def async_setup_entry(
         entities.append(LGSoundbarContentFormat(coordinator))
     if CALIBRATION_KEY in data:
         entities.append(LGSoundbarCalibrationStatus(coordinator))
+    system_ver = data.get(SYSTEM_VER_KEY)
+    if isinstance(system_ver, dict):
+        for subkey, (slug, icon) in SYSTEM_VER_SENSORS.items():
+            if system_ver.get(subkey):
+                entities.append(
+                    LGSoundbarSystemVersion(coordinator, subkey, slug, icon)
+                )
     async_add_entities(entities)
 
 
@@ -104,3 +124,30 @@ class LGSoundbarCalibrationStatus(LGSoundbarEntity, SensorEntity):
         if progress is None or raw not in (1, 2):
             return None
         return {"progress": progress}
+
+
+class LGSoundbarSystemVersion(LGSoundbarEntity, SensorEntity):
+    """One of the bar's software versions (main / micom / Google Cast)."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+        self,
+        coordinator: LGSoundbarCoordinator,
+        subkey: str,
+        slug: str,
+        icon: str,
+    ) -> None:
+        super().__init__(coordinator)
+        self._subkey = subkey
+        self._attr_translation_key = slug
+        self._attr_icon = icon
+        self._attr_unique_id = f"{coordinator.unique_id}_{slug}"
+
+    @property
+    def native_value(self) -> str | None:
+        data: dict[str, Any] = self.coordinator.data or {}
+        system_ver = data.get(SYSTEM_VER_KEY)
+        if not isinstance(system_ver, dict):
+            return None
+        return system_ver.get(self._subkey) or None

@@ -54,6 +54,9 @@
     },
     "sensor": {
       "content_format": { "name": "Content format" },
+      "firmware_version": { "name": "Firmware version" },
+      "micom_version": { "name": "MICOM version" },
+      "cast_version": { "name": "Google Cast version" },
       "calibration_status": {
         "name": "Room calibration",
         "state": {

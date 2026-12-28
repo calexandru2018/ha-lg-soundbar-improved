@@ -28,10 +28,17 @@ class LGSoundbarEntity(CoordinatorEntity[LGSoundbarCoordinator]):
         mac = data.get("s_dev_mac")
         if mac:
             connections.add((CONNECTION_NETWORK_MAC, format_mac(mac)))
+        # Firmware (UPDATE_VIEW_INFO -> o_system_ver): show the main version on
+        # the device page, as the LG app's "Software Version" screen does.
+        sw_version = None
+        system_ver = data.get("o_system_ver")
+        if isinstance(system_ver, dict):
+            sw_version = system_ver.get("s_main") or None
         return DeviceInfo(
             identifiers={(DOMAIN, self.coordinator.unique_id)},
             connections=connections,
             name=self.coordinator.device_name,
             manufacturer=MANUFACTURER,
             model=data.get("s_model_name") or "Soundbar",
+            sw_version=sw_version,
         )

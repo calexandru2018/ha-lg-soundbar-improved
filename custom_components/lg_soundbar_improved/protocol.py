@@ -57,8 +57,11 @@ MSG_SETTING = "SETTING_VIEW_INFO"
 MSG_EQ = "EQ_VIEW_INFO"
 MSG_FUNC = "FUNC_VIEW_INFO"
 MSG_PRODUCT = "PRODUCT_INFO"
+# Firmware/version report: carries ``o_system_ver`` (s_main / s_micom / s_c4a)
+# and the bar's own ``b_update`` "update available" flag.
+MSG_UPDATE = "UPDATE_VIEW_INFO"
 
-ALL_GET_MESSAGES = (MSG_SPK, MSG_SETTING, MSG_EQ, MSG_FUNC, MSG_PRODUCT)
+ALL_GET_MESSAGES = (MSG_SPK, MSG_SETTING, MSG_EQ, MSG_FUNC, MSG_PRODUCT, MSG_UPDATE)
 
 
 def _pad(data: bytes) -> bytes:
