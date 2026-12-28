@@ -463,3 +463,39 @@ async def test_no_firmware_sensors_when_bar_lacks_version(
             assert _entity_id(hass, "sensor", suffix) is None, suffix
     finally:
         BAR_STATE[MSG_UPDATE] = saved
+
+
+async def test_firmware_version_follows_a_silent_update(
+    hass: HomeAssistant, fake_client
+) -> None:
+    # The whole point of the sensor: a firmware version the bar reports later
+    # (e.g. a silently-applied OTA) is reflected without reopening the LG app.
+    await _setup(hass)
+    sensor = _entity_id(hass, "sensor", "firmware_version")
+    assert hass.states.get(sensor).state == "2603231"
+
+    client = fake_client.instances[0]
+    # Replace the whole nested dict (BAR_STATE's copy is shallow) so the fixture
+    # isn't mutated across tests.
+    client.state[MSG_UPDATE]["o_system_ver"] = {
+        "s_main": "2700000",
+        "s_micom": "2606101",
+        "s_c4a": "1.68.cast_20240607",
+    }
+    client.request_all()
+    await _wait_for_state(hass, sensor, "2700000")
+
+
+async def test_firmware_sensors_only_for_reported_versions(
+    hass: HomeAssistant, fake_client
+) -> None:
+    # A bar that reports only some of the three versions gets only those sensors.
+    saved = BAR_STATE[MSG_UPDATE]["o_system_ver"]
+    BAR_STATE[MSG_UPDATE]["o_system_ver"] = {"s_main": "2603231"}
+    try:
+        await _setup(hass)
+        assert _entity_id(hass, "sensor", "firmware_version") is not None
+        assert _entity_id(hass, "sensor", "micom_version") is None
+        assert _entity_id(hass, "sensor", "cast_version") is None
+    finally:
+        BAR_STATE[MSG_UPDATE]["o_system_ver"] = saved
