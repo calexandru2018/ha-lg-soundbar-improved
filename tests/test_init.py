@@ -445,7 +445,9 @@ async def test_firmware_version_sensors_and_device_field(
         assert hass.states.get(sensor).state == expected
 
     # The main version also shows as the device's Firmware field.
-    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, UNIQUE_ID)})
+    main_sensor = _entity_id(hass, "sensor", "firmware_version")
+    device_id = er.async_get(hass).async_get(main_sensor).device_id
+    device = dr.async_get(hass).async_get(device_id)
     assert device is not None
     assert device.sw_version == "2603231"
 
