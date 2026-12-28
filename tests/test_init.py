@@ -430,17 +430,19 @@ async def test_no_calibration_sensor_when_bar_lacks_the_field(
         BAR_STATE[MSG_SETTING]["i_calibration_status"] = 3
 
 
-async def test_firmware_version_sensor_and_device_field(
+async def test_firmware_version_sensors_and_device_field(
     hass: HomeAssistant, fake_client
 ) -> None:
     await _setup(hass)
-    sensor = _entity_id(hass, "sensor", "firmware_version")
-    assert sensor is not None
-    state = hass.states.get(sensor)
-    # Main firmware is the state; micom/cast builds are attributes.
-    assert state.state == "2603231"
-    assert state.attributes["micom_version"] == "2606101"
-    assert state.attributes["cast_version"] == "1.68.cast_20240607"
+    # Main, micom and Google Cast each get their own diagnostic sensor.
+    for suffix, expected in (
+        ("firmware_version", "2603231"),
+        ("micom_version", "2606101"),
+        ("cast_version", "1.68.cast_20240607"),
+    ):
+        sensor = _entity_id(hass, "sensor", suffix)
+        assert sensor is not None, suffix
+        assert hass.states.get(sensor).state == expected
 
     # The main version also shows as the device's Firmware field.
     device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, UNIQUE_ID)})
@@ -448,13 +450,14 @@ async def test_firmware_version_sensor_and_device_field(
     assert device.sw_version == "2603231"
 
 
-async def test_no_firmware_sensor_when_bar_lacks_version(
+async def test_no_firmware_sensors_when_bar_lacks_version(
     hass: HomeAssistant, fake_client
 ) -> None:
-    # Bars that don't report UPDATE_VIEW_INFO get no firmware sensor.
+    # Bars that don't report UPDATE_VIEW_INFO get no firmware sensors.
     saved = BAR_STATE.pop(MSG_UPDATE)
     try:
         await _setup(hass)
-        assert _entity_id(hass, "sensor", "firmware_version") is None
+        for suffix in ("firmware_version", "micom_version", "cast_version"):
+            assert _entity_id(hass, "sensor", suffix) is None, suffix
     finally:
         BAR_STATE[MSG_UPDATE] = saved

@@ -1,4 +1,4 @@
-"""Read-only sensors: current audio format (PCM/Dolby chip) and room-calibration state."""
+"""Read-only sensors: audio format, room-calibration state and firmware versions."""
 
 from __future__ import annotations
 
@@ -35,8 +35,15 @@ CALIBRATION_STATES: dict[int, str] = {
 # Firmware report (UPDATE_VIEW_INFO -> ``o_system_ver``): the bar's software
 # versions, the same ones the LG app shows under "Software Version". ``s_main`` is
 # the main firmware (also surfaced as the device's Firmware field); ``s_micom``
-# is the microcontroller firmware and ``s_c4a`` the Google Cast build.
+# is the microcontroller firmware and ``s_c4a`` the Google Cast build. Each is
+# exposed as its own diagnostic sensor.
 SYSTEM_VER_KEY = "o_system_ver"
+# subkey -> (unique_id suffix / translation key, icon)
+SYSTEM_VER_SENSORS: dict[str, tuple[str, str]] = {
+    "s_main": ("firmware_version", "mdi:chip"),
+    "s_micom": ("micom_version", "mdi:chip"),
+    "s_c4a": ("cast_version", "mdi:cast"),
+}
 
 
 async def async_setup_entry(
@@ -52,8 +59,13 @@ async def async_setup_entry(
         entities.append(LGSoundbarContentFormat(coordinator))
     if CALIBRATION_KEY in data:
         entities.append(LGSoundbarCalibrationStatus(coordinator))
-    if isinstance(data.get(SYSTEM_VER_KEY), dict):
-        entities.append(LGSoundbarFirmwareVersion(coordinator))
+    system_ver = data.get(SYSTEM_VER_KEY)
+    if isinstance(system_ver, dict):
+        for subkey, (slug, icon) in SYSTEM_VER_SENSORS.items():
+            if system_ver.get(subkey):
+                entities.append(
+                    LGSoundbarSystemVersion(coordinator, subkey, slug, icon)
+                )
     async_add_entities(entities)
 
 
@@ -114,32 +126,28 @@ class LGSoundbarCalibrationStatus(LGSoundbarEntity, SensorEntity):
         return {"progress": progress}
 
 
-class LGSoundbarFirmwareVersion(LGSoundbarEntity, SensorEntity):
-    """The bar's firmware version (main), with micom/cast builds as attributes."""
+class LGSoundbarSystemVersion(LGSoundbarEntity, SensorEntity):
+    """One of the bar's software versions (main / micom / Google Cast)."""
 
-    _attr_translation_key = "firmware_version"
-    _attr_icon = "mdi:chip"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
-    def __init__(self, coordinator: LGSoundbarCoordinator) -> None:
+    def __init__(
+        self,
+        coordinator: LGSoundbarCoordinator,
+        subkey: str,
+        slug: str,
+        icon: str,
+    ) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.unique_id}_firmware_version"
-
-    def _system_ver(self) -> dict[str, Any]:
-        data: dict[str, Any] = self.coordinator.data or {}
-        system_ver = data.get(SYSTEM_VER_KEY)
-        return system_ver if isinstance(system_ver, dict) else {}
+        self._subkey = subkey
+        self._attr_translation_key = slug
+        self._attr_icon = icon
+        self._attr_unique_id = f"{coordinator.unique_id}_{slug}"
 
     @property
     def native_value(self) -> str | None:
-        return self._system_ver().get("s_main") or None
-
-    @property
-    def extra_state_attributes(self) -> dict[str, Any] | None:
-        system_ver = self._system_ver()
-        attrs = {
-            "micom_version": system_ver.get("s_micom"),
-            "cast_version": system_ver.get("s_c4a"),
-        }
-        attrs = {k: v for k, v in attrs.items() if v}
-        return attrs or None
+        data: dict[str, Any] = self.coordinator.data or {}
+        system_ver = data.get(SYSTEM_VER_KEY)
+        if not isinstance(system_ver, dict):
+            return None
+        return system_ver.get(self._subkey) or None
